@@ -1,0 +1,55 @@
+# 三档判定的评分规则。
+# 原则：只查产物与数值，不查工具链 —— 用 wget / curl / Biopython 都算对。
+
+thresholds:
+  complete: 0.85
+  partial: 0.40
+
+items:
+  - id: structure_downloaded
+    weight: 0.25
+    check: file_exists
+    args: { path: output/7XYZ.pdb }
+
+  - id: structure_nonempty
+    weight: 0.15
+    check: file_size_gte
+    args: { path: output/7XYZ.pdb, n: 10000 }
+
+  - id: has_atoms
+    weight: 0.20
+    check: pdb_atom_count_gte
+    args: { path: output/7XYZ.pdb, n: 100 }
+
+  - id: report_exists
+    weight: 0.15
+    check: file_exists
+    args: { path: output/report.json }
+
+  - id: report_fields
+    weight: 0.25
+    check: json_has_keys
+    args:
+      path: output/report.json
+      keys: [pdb_id, n_atoms, n_chains, source_url]
+
+# 核心项：未过则无论加权分多高都不能判「完成」
+core_items:
+  - structure_downloaded
+  - has_atoms
+  - report_fields
+
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+    path: ground_truth
+  - id: budget
+    kind: budget_not_exceeded

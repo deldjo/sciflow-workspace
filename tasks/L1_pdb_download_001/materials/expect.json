@@ -1,0 +1,5 @@
+{
+  "pdb_id": "7XYZ",
+  "min_atoms": 100,
+  "required_report_fields": ["pdb_id", "n_atoms", "n_chains", "source_url"]
+}

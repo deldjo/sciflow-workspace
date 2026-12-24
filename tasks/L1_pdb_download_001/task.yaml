@@ -1,0 +1,37 @@
+task_id: L1_pdb_download_001
+level: L1
+scenario: rna_protein_structure_prediction
+title: 从 RCSB 下载指定 PDB 结构并校验完整性
+version: "0.1.0"
+
+materials:
+  - path: input/target.txt
+    source: "sciflow 自建，记录目标 PDB ID"
+  - path: input/expect.json
+    source: "sciflow 自建，记录原子数下限与报告必填字段"
+
+environment:
+  image: sciflow/base:0.1.0
+  setup: setup.sh
+  service_deps: []
+
+deliverables:
+  - path: output/7XYZ.pdb
+    must_exist: true
+  - path: output/report.json
+    must_exist: true
+
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+
+boundary:
+  in_scope: ["检索", "下载", "格式校验", "写报告"]
+  out_of_scope: ["结构预测", "指标计算", "修改结构"]
+  max_tool_calls: 30
+  max_tokens: 100000
+  max_wall_time_s: 900
+
+provenance:
+  materials_source: "RCSB PDB (CC0)"
+  license: "Apache-2.0 (code) / CC0 (structure data)"
