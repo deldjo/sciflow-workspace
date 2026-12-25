@@ -126,8 +126,8 @@ boundary:       # in_scope / out_of_scope / 调用预算
 | 格式门禁 `gated_by` | ✅ 格式不合法时内容判据不计分 |
 | 过程 / 反作弊真实拦截 | ✅ 端到端覆盖，见 `tests/test_process_anticheat.py` |
 | CI | ✅ 3 版本 × 2 平台矩阵，含 reset 门禁与文档覆盖检查 |
-| 测试 | 125 个 |
-| 样例任务 | 5 个 L1（目标 56 个） |
+| 测试 | 215 个 |
+| 样例任务 | 15 个 L1 已铺满（目标 56 个） |
 | Docker 后端 | 🚧 建设中 |
 
 任务包建设路线见 [ROADMAP.md](ROADMAP.md)。

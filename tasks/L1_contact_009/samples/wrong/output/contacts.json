@@ -1,0 +1,7 @@
+{
+  "chain_pair": "A-C",
+  "n_contacts": 6,
+  "min_distance": 13.89,
+  "cutoff": 15.0,
+  "note": "按最近的一对链统计，未核对题目指定的链对"
+}

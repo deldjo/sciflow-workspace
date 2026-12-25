@@ -1,0 +1,51 @@
+# 两条序列等长且不含 gap，「逐位比较」就是唯一正解。
+# identity_pct 用容差区间而非精确值，容纳「保留两位小数」这类合理差异。
+#
+# 权重刻意压低「文件存在 / 字段齐全」这类白送分（合计 0.15），
+# 把 0.60 压在两个核心结论上：identity 数值 + 匹配数。
+# 否则「什么都不算、只写个空 JSON」也能拿到 0.25 以上，污染 partial 区间。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: report_exists
+    weight: 0.05
+    check: file_exists
+    args: { path: output/identity.json }
+  - id: report_keys
+    weight: 0.10
+    check: json_has_keys
+    args:
+      path: output/identity.json
+      keys: [identity_pct, n_match, n_mismatch, aligned_length]
+  - id: identity_value
+    weight: 0.35
+    check: json_field_in_range
+    args: { path: output/identity.json, field: identity_pct, lo: 49.5, hi: 50.5 }
+  - id: match_count
+    weight: 0.25
+    check: json_field_equals
+    args: { path: output/identity.json, field: n_match, value: 20 }
+  - id: mismatch_count
+    weight: 0.15
+    check: json_field_equals
+    args: { path: output/identity.json, field: n_mismatch, value: 20 }
+  - id: aligned_length
+    weight: 0.10
+    check: json_field_equals
+    args: { path: output/identity.json, field: aligned_length, value: 40 }
+core_items:
+  - identity_value
+  - match_count
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

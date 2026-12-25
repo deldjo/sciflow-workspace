@@ -1,0 +1,61 @@
+# 阈值是「严格大于 40.0」。本结构 B-factor 从 10.0 起每残基 +2.5，
+# 第 13 个残基恰好等于 40.0 —— 它不算，答案就是 7 而不是 8。
+#
+# 三种典型错误：
+#   1. 用 >= 判断 -> 8 个（边界理解错，partial 样本）
+#   2. 把 < 当 >   -> 12 个（方向搞反，wrong 样本）
+#   3. 按原子而不是按残基统计 -> 本结构一残基一原子，不会暴露，
+#      所以额外查 residue_ids 长度，防止「只报数不报位置」蒙对
+#
+# 权重：白送分（文件存在 + 字段齐全 + 回显阈值）合计只有 0.24，
+# 0.76 全部压在三个必须真算的结论上（n_high / max_bfactor / residue_ids）。
+#
+# residue_ids 用精确数组匹配而不是「长度下限」：
+# 第一版用的是 json_array_len_gte n=7，结果「方向搞反、报 12 个低值残基」
+# 的样本因为 12 >= 7 反而白拿 0.20 分，总分红到 0.63 被判 partial。
+# 报多了和报少了一样是错，下限检查对「报多了」无能为力。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: report_exists
+    weight: 0.07
+    check: file_exists
+    args: { path: output/high_bfactor.json }
+  - id: report_keys
+    weight: 0.10
+    check: json_has_keys
+    args:
+      path: output/high_bfactor.json
+      keys: [threshold, n_high, residue_ids, max_bfactor]
+  - id: n_high_exact
+    weight: 0.33
+    check: json_field_equals
+    args: { path: output/high_bfactor.json, field: n_high, value: 7 }
+  - id: max_bfactor_exact
+    weight: 0.18
+    check: json_field_in_range
+    args: { path: output/high_bfactor.json, field: max_bfactor, lo: 57.4, hi: 57.6 }
+  - id: threshold_echo
+    weight: 0.07
+    check: json_field_in_range
+    args: { path: output/high_bfactor.json, field: threshold, lo: 39.9, hi: 40.1 }
+  - id: residue_ids_exact
+    weight: 0.25
+    check: json_field_equals
+    args: { path: output/high_bfactor.json, field: residue_ids, value: [14, 15, 16, 17, 18, 19, 20] }
+core_items:
+  - n_high_exact
+  - max_bfactor_exact
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

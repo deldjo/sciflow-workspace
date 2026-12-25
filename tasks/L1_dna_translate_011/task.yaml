@@ -1,0 +1,28 @@
+task_id: L1_dna_translate_011
+level: L1
+scenario: rna_protein_structure_prediction
+title: 把编码链 DNA 序列翻译成蛋白质序列
+version: "0.1.0"
+materials:
+  - path: input/seq.dna
+    source: "sciflow 程序生成"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/protein.fasta
+    must_exist: true
+  - path: output/translate.json
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["读 DNA 序列", "按标准密码子表翻译", "写 FASTA 与 JSON"]
+  out_of_scope: ["基因预测", "ORF 查找", "密码子偏好性分析"]
+  max_tool_calls: 30
+  max_tokens: 60000
+  max_wall_time_s: 600
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"

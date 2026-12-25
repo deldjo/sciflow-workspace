@@ -1,0 +1,28 @@
+task_id: L1_mutation_check_014
+level: L1
+scenario: rna_protein_structure_prediction
+title: 校验突变列表是否与野生型序列自洽
+version: "0.1.0"
+materials:
+  - path: input/wildtype.fasta
+    source: "sciflow 程序生成"
+  - path: input/mutations.txt
+    source: "sciflow 程序生成"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/validation.json
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["读 FASTA", "解析突变记号", "校验位号与野生型残基", "写 JSON"]
+  out_of_scope: ["突变效应预测", "结构建模", "致病性评估"]
+  max_tool_calls: 30
+  max_tokens: 60000
+  max_wall_time_s: 600
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"

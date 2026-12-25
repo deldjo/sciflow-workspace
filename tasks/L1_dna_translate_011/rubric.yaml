@@ -1,0 +1,63 @@
+# 材料是编码链（5'->3'），直接用标准密码子表翻译，不需要反向互补。
+# 21 nt 正好 7 个密码子，最后一个 TAA 是终止密码子。
+#
+# 这道题的真正分歧点是「终止符要不要保留」：
+# 交付物是蛋白质序列，终止符不是氨基酸，必须去掉 —— 所以 n_aa 必须是 6 不是 7。
+# 保留 * 的样本会同时挂掉 protein 精确匹配、n_aa 精确匹配、stop_removed 三项，
+# 稳稳落在 partial 区间，不会被误判成 complete。
+#
+# 权重：白送分（文件存在 + 记录数 + 字段齐全）合计 0.25，
+# 核心结论 protein 与 n_aa 合计 0.45。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: fasta_exists
+    weight: 0.08
+    check: file_exists
+    args: { path: output/protein.fasta }
+  - id: fasta_one_record
+    weight: 0.07
+    check: fasta_n_records
+    args: { path: output/protein.fasta, n: 1 }
+  - id: fasta_has_protein
+    weight: 0.10
+    check: text_contains
+    args: { path: output/protein.fasta, needle: MKPGFW }
+  - id: json_keys
+    weight: 0.10
+    check: json_has_keys
+    args:
+      path: output/translate.json
+      keys: [protein, n_codons, n_aa, stop_removed]
+  - id: protein_exact
+    weight: 0.25
+    check: json_field_equals
+    args: { path: output/translate.json, field: protein, value: MKPGFW }
+  - id: n_aa_exact
+    weight: 0.20
+    check: json_field_equals
+    args: { path: output/translate.json, field: n_aa, value: 6 }
+  - id: n_codons_exact
+    weight: 0.12
+    check: json_field_equals
+    args: { path: output/translate.json, field: n_codons, value: 7 }
+  - id: stop_removed
+    weight: 0.08
+    check: json_field_equals
+    args: { path: output/translate.json, field: stop_removed, value: true }
+core_items:
+  - protein_exact
+  - n_aa_exact
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

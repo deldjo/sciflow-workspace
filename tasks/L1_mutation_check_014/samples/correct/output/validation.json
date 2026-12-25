@@ -1,0 +1,14 @@
+{
+  "n_total": 5,
+  "n_valid": 3,
+  "n_invalid": 2,
+  "valid": [
+    "M1W",
+    "T3A",
+    "A4V"
+  ],
+  "invalid": [
+    "K11A",
+    "A2V"
+  ]
+}

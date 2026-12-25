@@ -60,7 +60,7 @@ pip install -e ".[dev]"
 pytest tests/ -v
 ```
 
-**预期：`125 passed`**，无 failed、无 error、无 skipped。
+**预期：`215 passed`**，无 failed、无 error、无 skipped。
 
 失败时的排查顺序见第 5 节。特别注意：`pytest` 若报 `ModuleNotFoundError: sciflow`，
 说明第 2 步没生效，重跑 `pip install -e ".[dev]"`。
@@ -73,7 +73,7 @@ pytest tests/ -v
 python -m sciflow.calibrate --tasks tasks/ -v
 ```
 
-**预期结尾：`5/5 任务校准通过`**
+**预期结尾：`15/15 任务校准通过`**
 
 这一步是拿每个任务自带的 correct / partial / wrong 三档样本反向验证 rubric：
 正确的必须判 complete，半对的必须判 partial，错的必须判 failed。
@@ -103,7 +103,7 @@ ok  L1_sequence_extract_005/partial -> partial  (0.600)
 ok  L1_sequence_extract_005/wrong   -> failed   (0.150)
 PASS L1_sequence_extract_005
 
-5/5 任务校准通过
+15/15 任务校准通过
 ```
 
 **分数必须逐位一致。** 这些数字由纯 Python 计算、材料由脚本生成，
@@ -115,14 +115,27 @@ PASS L1_sequence_extract_005
 python -m sciflow.eval --tasks tasks/ --model stub --out export/out
 ```
 
-**预期：5 个任务全部 `failed score=0.000`**
+**预期：15 个任务全部 `failed score=0.000`**
+
+stub 模型不产生任何产物，所以每个任务都该拿 0 分。这一节验证的是
+「没有产物时判 failed」这条底线，不是模型能力。
 
 ```
+L1_atom_count_006            failed   score=0.000
+L1_bfactor_filter_012        failed   score=0.000
 L1_chain_extract_003         failed   score=0.000
+L1_contact_009               failed   score=0.000
+L1_dna_translate_011         failed   score=0.000
+L1_file_organize_015         failed   score=0.000
+L1_format_convert_010        failed   score=0.000
 L1_format_validate_002       failed   score=0.000
 L1_metric_calc_004           failed   score=0.000
+L1_mutation_check_014        failed   score=0.000
 L1_pdb_download_001          failed   score=0.000
+L1_seq_identity_007          failed   score=0.000
 L1_sequence_extract_005      failed   score=0.000
+L1_ss_stats_008              failed   score=0.000
+L1_table_aggregate_013       failed   score=0.000
 
 导出：export/out/benchmark.json, sft.jsonl, rl.jsonl, episodes.json
 ```

@@ -1,0 +1,14 @@
+{
+  "threshold": 40.0,
+  "n_high": 7,
+  "residue_ids": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "max_bfactor": 57.5
+}

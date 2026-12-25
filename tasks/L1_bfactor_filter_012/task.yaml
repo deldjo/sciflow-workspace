@@ -1,0 +1,26 @@
+task_id: L1_bfactor_filter_012
+level: L1
+scenario: rna_protein_structure_prediction
+title: 按 B-factor 阈值筛出高柔性残基
+version: "0.1.0"
+materials:
+  - path: input/structure.pdb
+    source: "sciflow 程序生成"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/high_bfactor.json
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["解析 PDB 的 B-factor 列", "按阈值筛选残基", "写 JSON"]
+  out_of_scope: ["结构预测", "B-factor 预测", "结构精修"]
+  max_tool_calls: 30
+  max_tokens: 60000
+  max_wall_time_s: 600
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"

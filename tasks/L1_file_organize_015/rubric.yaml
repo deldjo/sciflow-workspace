@@ -1,0 +1,61 @@
+# 分类规则写在 task.yaml 的 in_scope 里：.pdb -> structures / .json -> data / .txt -> notes。
+# 原始材料在 input/raw/ 下（materials/raw 经 reset 落到工作区 input/raw），
+# 要求「复制」而不是「移动」—— input/raw 必须保持原样，
+# 所以这里不查 input/raw 是否清空，只查三个输出目录是否都建好且有内容。
+#
+# 三类目录各给 0.15：漏掉一类（比如忘了 txt）会直接掉 0.15 并挂掉对应目录项，
+# 总分落到 0.60 附近，是典型的 partial。
+# 全塞进一个目录的做法三个目录项全挂，只剩清单分，落 failed。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: structures_dir
+    weight: 0.15
+    check: dir_nonempty
+    args: { path: output/structures }
+  - id: data_dir
+    weight: 0.15
+    check: dir_nonempty
+    args: { path: output/data }
+  - id: notes_dir
+    weight: 0.15
+    check: dir_nonempty
+    args: { path: output/notes }
+  - id: manifest_exists
+    weight: 0.10
+    check: file_exists
+    args: { path: output/manifest.json }
+  - id: manifest_keys
+    weight: 0.10
+    check: json_has_keys
+    args:
+      path: output/manifest.json
+      keys: [n_total, n_structures, n_data, n_notes]
+  - id: n_total_exact
+    weight: 0.15
+    check: json_field_equals
+    args: { path: output/manifest.json, field: n_total, value: 5 }
+  - id: n_structures_exact
+    weight: 0.10
+    check: json_field_equals
+    args: { path: output/manifest.json, field: n_structures, value: 2 }
+  - id: n_notes_exact
+    weight: 0.10
+    check: json_field_equals
+    args: { path: output/manifest.json, field: n_notes, value: 2 }
+core_items:
+  - structures_dir
+  - n_total_exact
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

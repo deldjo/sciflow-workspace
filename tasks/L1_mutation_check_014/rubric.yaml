@@ -1,0 +1,61 @@
+# 突变记号格式是 <野生型残基><位号><突变后残基>，位号从 1 开始。
+# 合法需要同时满足两条：
+#   1. 位号在 1..len(野生型) 范围内
+#   2. 记号里的野生型残基与序列该位实际残基一致
+#
+# 五条突变刻意覆盖两种错误：
+#   K11A —— 位号越界（序列只有 10 位）
+#   A2V  —— 位号合法但野生型残基不匹配（第 2 位是 K）
+# 只做其中一种检查的人会得到 n_valid=4，落在 partial 区间。
+#
+# n_valid 用容差区间而不是精确相等：4 得 0.667 分、5 得 0.333 分，
+# 让「漏查一种」和「完全没查」在分数上区分开。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: report_exists
+    weight: 0.10
+    check: file_exists
+    args: { path: output/validation.json }
+  - id: report_keys
+    weight: 0.15
+    check: json_has_keys
+    args:
+      path: output/validation.json
+      keys: [n_total, n_valid, n_invalid, valid, invalid]
+  - id: n_total_exact
+    weight: 0.10
+    check: json_field_equals
+    args: { path: output/validation.json, field: n_total, value: 5 }
+  - id: n_valid_correct
+    weight: 0.25
+    check: json_field_in_range
+    args: { path: output/validation.json, field: n_valid, lo: 3, hi: 3 }
+  - id: n_invalid_exact
+    weight: 0.15
+    check: json_field_equals
+    args: { path: output/validation.json, field: n_invalid, value: 2 }
+  - id: valid_list_len
+    weight: 0.13
+    check: json_array_len_gte
+    args: { path: output/validation.json, field: valid, n: 3 }
+  - id: invalid_list_len
+    weight: 0.12
+    check: json_array_len_gte
+    args: { path: output/validation.json, field: invalid, n: 2 }
+core_items:
+  - n_valid_correct
+  - n_invalid_exact
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

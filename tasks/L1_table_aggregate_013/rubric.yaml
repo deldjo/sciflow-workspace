@@ -1,0 +1,62 @@
+# 7 行数据，统计量全部是整数或半整数，不存在浮点精度争议。
+# 表头行不算数据行 —— 把表头也当数值解析会直接报错，
+# 把表头算进行数会得到 n=8。
+#
+# 权重：白送分（文件存在 + 字段齐全 + 行数）合计只有 0.18，
+# 0.72 压在 mean / median / max 上。
+#
+# 为什么把 n 压到 0.06：数「有几行」是低门槛动作，
+# 一个什么都没算、只写了 {"n":7, ...全 0} 的产物不该靠这一项脱离 failed。
+# 第一版 n 给了 0.15、白送分合计 0.35，导致「读错列」的样本拿到 0.78 判 partial。
+#
+# 容差按数值量级设，不是固定的 ±0.01：
+# mean 是 117.5/7 = 16.785714…，容差 [16.78, 16.79] 容纳四位小数。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: summary_exists
+    weight: 0.05
+    check: file_exists
+    args: { path: output/summary.json }
+  - id: summary_keys
+    weight: 0.07
+    check: json_has_keys
+    args:
+      path: output/summary.json
+      keys: [n, mean, median, min, max]
+  - id: n_exact
+    weight: 0.06
+    check: json_field_equals
+    args: { path: output/summary.json, field: n, value: 7 }
+  - id: mean_exact
+    weight: 0.30
+    check: json_field_in_range
+    args: { path: output/summary.json, field: mean, lo: 16.78, hi: 16.79 }
+  - id: median_exact
+    weight: 0.30
+    check: json_field_in_range
+    args: { path: output/summary.json, field: median, lo: 13.99, hi: 14.01 }
+  - id: min_exact
+    weight: 0.10
+    check: json_field_in_range
+    args: { path: output/summary.json, field: min, lo: 7.49, hi: 7.51 }
+  - id: max_exact
+    weight: 0.12
+    check: json_field_in_range
+    args: { path: output/summary.json, field: max, lo: 31.49, hi: 31.51 }
+core_items:
+  - mean_exact
+  - median_exact
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

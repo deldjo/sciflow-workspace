@@ -1,0 +1,26 @@
+task_id: L1_ss_stats_008
+level: L1
+scenario: rna_protein_structure_prediction
+title: 按注释块统计二级结构组成
+version: "0.1.0"
+materials:
+  - path: input/fragment.pdb
+    source: "sciflow 程序生成（带 HELIX / SHEET 注释块）"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/ss.json
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["解析 HELIX/SHEET 记录", "统计残基归属", "写 JSON"]
+  out_of_scope: ["用坐标推算二级结构（DSSP）", "结构预测"]
+  max_tool_calls: 30
+  max_tokens: 60000
+  max_wall_time_s: 600
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"

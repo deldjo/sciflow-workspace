@@ -1,0 +1,26 @@
+task_id: L1_table_aggregate_013
+level: L1
+scenario: rna_protein_structure_prediction
+title: 汇总测量表的描述性统计量
+version: "0.1.0"
+materials:
+  - path: input/measurements.csv
+    source: "sciflow 程序生成"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/summary.json
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["读 CSV", "计算描述性统计", "写 JSON"]
+  out_of_scope: ["统计检验", "绘图", "异常值剔除"]
+  max_tool_calls: 30
+  max_tokens: 60000
+  max_wall_time_s: 600
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"

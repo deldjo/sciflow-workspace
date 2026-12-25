@@ -1,0 +1,26 @@
+task_id: L1_format_convert_010
+level: L1
+scenario: rna_protein_structure_prediction
+title: 把 PDB 结构转换为 mmCIF 格式
+version: "0.1.0"
+materials:
+  - path: input/complex.pdb
+    source: "sciflow 程序生成（合成三链结构）"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/complex.cif
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["解析 PDB", "生成 mmCIF", "写文件"]
+  out_of_scope: ["结构预测", "结构修复", "坐标变换"]
+  max_tool_calls: 30
+  max_tokens: 60000
+  max_wall_time_s: 600
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"

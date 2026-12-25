@@ -1,0 +1,28 @@
+task_id: L1_contact_009
+level: L1
+scenario: rna_protein_structure_prediction
+title: 统计指定链对之间的近距离残基对
+version: "0.1.0"
+materials:
+  - path: input/complex.pdb
+    source: "sciflow 程序生成（合成三链结构）"
+  - path: input/criteria.txt
+    source: "sciflow 程序生成（接触判定标准）"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/contacts.json
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["读坐标", "算链间距离", "统计接触对", "写 JSON"]
+  out_of_scope: ["结构预测", "接触图可视化", "能量计算"]
+  max_tool_calls: 40
+  max_tokens: 80000
+  max_wall_time_s: 900
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"

@@ -1,0 +1,7 @@
+{
+  "identity_pct": 100.0,
+  "n_match": 40,
+  "n_mismatch": 0,
+  "aligned_length": 40,
+  "note": "两条序列长度相同，视为完全一致"
+}

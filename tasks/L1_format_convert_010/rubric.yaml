@@ -1,0 +1,46 @@
+# mmCIF 的写法有很多自由度（字段顺序、引号风格、是否省略空值），
+# 所以不查逐字节一致，只查结构要件：data_ 块 / loop_ / _atom_site 分类。
+# 这样 gemmi、Biopython、手写都能通过。
+#
+# 为什么没有「不得包含原始 PDB 行」这条：现有 check 里没有 text_not_contains，
+# 而 has_data_block / has_loop / has_atom_site 三项已经把「只改扩展名」挡死了
+# ——原始 PDB 里这三样一个都没有。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: cif_exists
+    weight: 0.10
+    check: file_exists
+    args: { path: output/complex.cif }
+  - id: has_data_block
+    weight: 0.15
+    check: text_contains
+    args: { path: output/complex.cif, needle: "data_" }
+  - id: has_loop
+    weight: 0.20
+    check: text_contains
+    args: { path: output/complex.cif, needle: "loop_" }
+  - id: has_atom_site
+    weight: 0.30
+    check: text_contains
+    args: { path: output/complex.cif, needle: "_atom_site." }
+  - id: size_reasonable
+    weight: 0.25
+    check: file_size_gte
+    args: { path: output/complex.cif, n: 2000 }
+core_items:
+  - has_atom_site
+  - has_loop
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

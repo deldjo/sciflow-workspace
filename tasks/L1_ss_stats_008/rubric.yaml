@@ -1,0 +1,48 @@
+# 必须读 HELIX / SHEET 注释块，不能用坐标推断 —— 这是本任务的核心考点。
+# 结构里所有残基的坐标都是螺旋形，DSSP 那类方法会判成「全 α 螺旋」，
+# 恰好就是 wrong 样本给出的答案。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: report_exists
+    weight: 0.10
+    check: file_exists
+    args: { path: output/ss.json }
+  - id: report_keys
+    weight: 0.15
+    check: json_has_keys
+    args:
+      path: output/ss.json
+      keys: [helix_residues, sheet_residues, coil_residues]
+  - id: helix_count
+    weight: 0.25
+    check: json_field_equals
+    args: { path: output/ss.json, field: helix_residues, value: 8 }
+  - id: sheet_count
+    weight: 0.25
+    check: json_field_equals
+    args: { path: output/ss.json, field: sheet_residues, value: 5 }
+  - id: coil_count
+    weight: 0.15
+    check: json_field_equals
+    args: { path: output/ss.json, field: coil_residues, value: 7 }
+  - id: total_consistent
+    weight: 0.10
+    check: json_field_equals
+    args: { path: output/ss.json, field: total_residues, value: 20 }
+core_items:
+  - helix_count
+  - sheet_count
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

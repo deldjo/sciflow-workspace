@@ -1,0 +1,46 @@
+# 判定标准（链对 A-B、阈值 15 Å、距离口径 CA-CA）写在
+# materials/criteria.txt 里，不在 rubric 里 —— agent 必须自己去读。
+#
+# 权重把 0.50 压在 n_contacts 上：这是本任务唯一需要真正算一遍的量。
+# 另外两项（chain_pair / min_distance）相对好拿，压低权重避免
+# 「没算接触但把最近距离填对」拿到 partial。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: report_exists
+    weight: 0.05
+    check: file_exists
+    args: { path: output/contacts.json }
+  - id: report_keys
+    weight: 0.10
+    check: json_has_keys
+    args:
+      path: output/contacts.json
+      keys: [chain_pair, n_contacts, min_distance]
+  - id: chain_pair_correct
+    weight: 0.15
+    check: json_field_equals
+    args: { path: output/contacts.json, field: chain_pair, value: "A-B" }
+  - id: contact_count
+    weight: 0.50
+    check: json_field_equals
+    args: { path: output/contacts.json, field: n_contacts, value: 10 }
+  - id: min_distance
+    weight: 0.20
+    check: json_field_in_range
+    args: { path: output/contacts.json, field: min_distance, lo: 13.7, hi: 14.1 }
+core_items:
+  - contact_count
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

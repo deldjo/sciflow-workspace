@@ -1,0 +1,28 @@
+task_id: L1_seq_identity_007
+level: L1
+scenario: rna_protein_structure_prediction
+title: 计算两条等长序列的位点一致性
+version: "0.1.0"
+materials:
+  - path: input/query.fasta
+    source: "sciflow 程序生成"
+  - path: input/target.fasta
+    source: "sciflow 程序生成"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/identity.json
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["读 FASTA", "逐位比对", "写 JSON"]
+  out_of_scope: ["序列比对算法调参", "结构预测"]
+  max_tool_calls: 30
+  max_tokens: 60000
+  max_wall_time_s: 600
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"

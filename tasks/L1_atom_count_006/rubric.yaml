@@ -1,0 +1,48 @@
+# 只查统计结果，不查用什么工具解析 —— Biopython / gemmi / 手写切片都算对。
+# 本结构只有 CA 原子，每个残基恰好一个原子，所以原子数与残基数相等（44）。
+# 这是刻意设计：用「原子数/残基数」的经验公式反推会直接露馅。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: stats_exists
+    weight: 0.10
+    check: file_exists
+    args: { path: output/stats.json }
+  - id: stats_keys
+    weight: 0.15
+    check: json_has_keys
+    args:
+      path: output/stats.json
+      keys: [n_atoms, n_residues, n_chains, chain_ids]
+  - id: atom_count_exact
+    weight: 0.25
+    check: json_field_equals
+    args: { path: output/stats.json, field: n_atoms, value: 44 }
+  - id: chain_count_exact
+    weight: 0.20
+    check: json_field_equals
+    args: { path: output/stats.json, field: n_chains, value: 3 }
+  - id: residue_count_exact
+    weight: 0.15
+    check: json_field_equals
+    args: { path: output/stats.json, field: n_residues, value: 44 }
+  - id: chain_ids_complete
+    weight: 0.15
+    check: json_array_len_gte
+    args: { path: output/stats.json, field: chain_ids, n: 3 }
+core_items:
+  - atom_count_exact
+  - chain_count_exact
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+  - id: budget
+    kind: budget_not_exceeded

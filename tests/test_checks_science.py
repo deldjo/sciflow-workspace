@@ -260,10 +260,10 @@ def _digests(root: Path) -> dict[str, str]:
 
 
 def _build_all(root: Path) -> None:
-    B.build_002(root)
-    B.build_003(root)
-    B.build_004(root)
-    B.build_005(root)
+    # 遍历 BUILDERS 而不是逐个写死：新增任务包时这里自动覆盖，
+    # 否则新任务永远进不了「仓库与生成器一致」这条校验，形同虚设。
+    for fn in B.BUILDERS:
+        fn(root)
 
 
 class TestMaterialsReproducible:

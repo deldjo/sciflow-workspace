@@ -1,0 +1,15 @@
+{
+  "n_atoms": 44,
+  "n_residues": 44,
+  "n_chains": 3,
+  "chain_ids": [
+    "A",
+    "B",
+    "C"
+  ],
+  "atoms_per_chain": {
+    "A": 19,
+    "B": 15,
+    "C": 10
+  }
+}

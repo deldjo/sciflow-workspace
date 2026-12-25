@@ -1,0 +1,7 @@
+{
+  "helix_residues": 20,
+  "sheet_residues": 0,
+  "coil_residues": 0,
+  "total_residues": 20,
+  "note": "所有残基坐标呈螺旋排布，判定为全 α 螺旋"
+}
