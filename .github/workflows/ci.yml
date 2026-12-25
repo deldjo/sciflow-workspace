@@ -20,6 +20,13 @@ jobs:
   test:
     name: py${{ matrix.python-version }} @ ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    env:
+      # Windows runner 的系统 locale 是 cp1252，Python 3.10-3.12 默认拿
+      # locale 编码做 stdout/stderr 和文件默认编码，print 一句中文就
+      # UnicodeEncodeError。本地开发机是中文 Windows（cp936）所以永远看不到。
+      # PYTHONUTF8 让 Python 直接进入 UTF-8 模式，从根上消掉这类差异。
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +36,21 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
+
+      - name: 换行符必须是 LF
+        # 紧跟在 checkout 后面，故意排在装依赖之前：
+        # 这一层挂掉时步骤名本身就是诊断结论，不用翻 pytest 输出。
+        # .gitattributes 的 eol=lf 应该保证它，这步是兜底——
+        # 万一有人删了 .gitattributes，这里会直接指名道姓。
+        shell: bash
+        run: |
+          hit=$(git ls-files --eol | awk '$2 ~ /^w\/(crlf|mixed)/ {print $NF}' | head -20)
+          if [ -n "$hit" ]; then
+            echo "::error::以下文件被转成了 CRLF，会破坏跨平台哈希一致："
+            echo "$hit"
+            exit 1
+          fi
+          echo "全部文件为 LF"
 
       - uses: actions/setup-python@v5
         with:

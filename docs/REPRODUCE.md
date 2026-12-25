@@ -60,7 +60,7 @@ pip install -e ".[dev]"
 pytest tests/ -v
 ```
 
-**预期：`123 passed`**，无 failed、无 error、无 skipped。
+**预期：`125 passed`**，无 failed、无 error、无 skipped。
 
 失败时的排查顺序见第 5 节。特别注意：`pytest` 若报 `ModuleNotFoundError: sciflow`，
 说明第 2 步没生效，重跑 `pip install -e ".[dev]"`。
@@ -201,6 +201,43 @@ Windows 上 reset 会跳过准备步骤并刷 `RuntimeWarning`。它**不影响�
 Windows 会把 `\n` 转成 `\r\n`。这直接打穿了「跨机器逐字节可复现」这个核心承诺，
 而且**只有换到 Windows 才会暴露**——在 Linux 上跑一万次都是绿的。
 修复是改用 `write_bytes`，并加 `test_no_crlf_in_materials` 防止回退。
+
+### 2026-12-25 · GitHub Actions 首次运行（CI #1）
+
+| 项 | 值 |
+|---|---|
+| 触发 | push `0130b13` |
+| 结果 | 3 个 Linux job ✅ / 仓库卫生 ✅ / **3 个 Windows job ❌** |
+| 失败步骤 | 全量测试（三个 Windows job 都挂在同一步） |
+| 根因 | `core.autocrlf` |
+| 结论 | 本地复现不够，干净 clone 才暴露 |
+
+这一轮抓到第三个、也是最隐蔽的问题：**干净 clone 到 Windows runner 时，
+所有文本文件被 git 转成了 CRLF**。
+
+windows-latest runner 上 Git for Windows 默认 `core.autocrlf=true`，checkout 会把
+`\n` 转成 `\r\n`。于是 `materials/complex.pdb` 的 sha256 与生成器输出不一致，
+`test_committed_tasks_match_generator` 和 5 个 `test_no_crlf_in_materials` 一起挂。
+
+为什么前两次复现都没发现：
+
+| 环境 | 文件来源 | 实际换行 |
+|---|---|---|
+| Linux 沙箱 | 直接写盘 | LF |
+| Windows 本地 | zip 解压 | LF（zip 不做换行转换） |
+| Windows runner | git clone | **CRLF**（autocrlf 生效） |
+
+只有「干净 clone + Windows」这个组合才触发。修复是加 `.gitattributes` 声明
+`* text=auto eol=lf`——`eol` 属性优先级高于 `core.autocrlf`，是唯一不依赖
+runner 本地 git 配置的约束。
+
+同一轮还顺手堵了另一条同类隐患：Windows runner 的系统 locale 是 cp1252，
+Python 3.10–3.12 默认拿 locale 编码做 stdout/stderr，`print` 一句中文就
+`UnicodeEncodeError`；而本地中文 Windows 是 cp936，永远看不到。CI 里加
+`PYTHONUTF8=1` + `PYTHONIOENCODING=utf-8` 从根上消掉。
+
+两条约束都固化成测试（`TestRepoHygiene`），防止有人删掉 `.gitattributes`
+或 CI 里的 UTF-8 环境变量。
 
 ---
 

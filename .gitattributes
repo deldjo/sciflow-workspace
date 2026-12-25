@@ -1,0 +1,31 @@
+# 统一换行符为 LF。这个文件是跨平台可复现的基础设施，不要删。
+#
+# 为什么必须有：
+# GitHub Actions 的 windows-latest runner 上，Git for Windows 默认
+# core.autocrlf=true，checkout 时会把所有文本文件的 \n 转成 \r\n。
+# 一旦发生，materials/complex.pdb 的 sha256 与生成器输出不一致，
+# 「跨机器逐字节可复现」这条承诺当场失效。
+#
+# 真实踩坑：CI 首跑（0130b13）三个 Windows job 全红、三个 Linux job 全绿，
+# 而本地 Windows 跑 123 passed 全过——因为本地是 zip 解压，文件本来就是 LF。
+# 只有干净 clone 到英文 Windows runner 才暴露。
+#
+# .gitattributes 的 eol 属性优先级高于 core.autocrlf，
+# 所以这里是权威约束，不依赖 runner 的本地 git 配置。
+
+* text=auto eol=lf
+
+# 结构/序列文件显式声明：它们要参与 sha256 比对，换行必须绝对稳定。
+*.pdb   text eol=lf
+*.cif   text eol=lf
+*.fasta text eol=lf
+*.json  text eol=lf
+*.yaml  text eol=lf
+
+# 二进制文件不做任何换行转换。
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.zip  binary
+*.pyc  binary

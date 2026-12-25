@@ -96,6 +96,7 @@ sciflow-workspace/
 ├── tools/
 │   └── bootstrap_l1_tasks.py  # L1 任务包生成器（材料逐字节可复现）
 ├── .github/workflows/ci.yml   # 3 版本 × 2 平台矩阵 + 仓库卫生检查
+├── .gitattributes             # 强制 LF：Windows runner 的 autocrlf 会毁掉哈希一致
 ├── docker/                    # 镜像分层
 ├── tests/
 └── Makefile
@@ -125,7 +126,7 @@ boundary:       # in_scope / out_of_scope / 调用预算
 | 格式门禁 `gated_by` | ✅ 格式不合法时内容判据不计分 |
 | 过程 / 反作弊真实拦截 | ✅ 端到端覆盖，见 `tests/test_process_anticheat.py` |
 | CI | ✅ 3 版本 × 2 平台矩阵，含 reset 门禁与文档覆盖检查 |
-| 测试 | 123 个 |
+| 测试 | 125 个 |
 | 样例任务 | 5 个 L1（目标 56 个） |
 | Docker 后端 | 🚧 建设中 |
 

@@ -130,3 +130,36 @@ class TestTaskPackageContract:
         ids = {it["id"] for it in rubric.get("items") or []}
         for core in rubric.get("core_items") or []:
             assert core in ids, f"{td.name}: core_items 引用了不存在的 item: {core}"
+
+
+class TestRepoHygiene:
+    """仓库级约束。不针对单个任务包，但缺了整个 CI 会红。
+
+    这一类问题的共同点是「本地全绿、CI 全红」——本地开发机是中文 Windows
+    且工作区来自 zip 解压，两个条件恰好把换行和编码问题都遮住了。
+    """
+
+    def test_gitattributes_forces_lf(self):
+        """仓库必须有 .gitattributes 且强制 LF。
+
+        CI 首跑（0130b13）三个 Windows job 全红、三个 Linux job 全绿：
+        windows-latest 上 Git for Windows 默认 core.autocrlf=true，
+        checkout 把 \n 转成 \r\n，materials/complex.pdb 的 sha256
+        与生成器输出不一致。
+
+        .gitattributes 的 eol 优先级高于 core.autocrlf，
+        是唯一不依赖 runner 本地配置的约束。
+        """
+        ga = ROOT / ".gitattributes"
+        assert ga.exists(), "缺 .gitattributes，Windows CI 会把文本转成 CRLF"
+        text = ga.read_text(encoding="utf-8")
+        assert "eol=lf" in text, ".gitattributes 必须声明 eol=lf"
+
+    def test_ci_forces_utf8_mode(self):
+        """CI 必须设 PYTHONUTF8，否则 Windows 上 print 中文直接崩。
+
+        Windows runner 系统 locale 是 cp1252，Python 3.10-3.12 默认用
+        locale 编码做 stdout/stderr。本地中文 Windows 是 cp936，看不出问题。
+        """
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        assert "PYTHONUTF8" in ci, "CI 缺 PYTHONUTF8=1，Windows 上输出中文会 UnicodeEncodeError"
