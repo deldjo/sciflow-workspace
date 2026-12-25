@@ -1,0 +1,41 @@
+# 三档判定的评分规则。
+# 核心设计：RMSD 用闭区间判定，不用 gte + lte 夹逼。
+# 夹逼时「直接填 0」会通过 lte 拿满分，结果被误判成 partial；
+# 区间 check 按偏离距离给分，0 值拿不到分，能正确落到 failed。
+# 容差 ±0.05 Å：不同实现（Bio.PDB / gemmi / 手写）在 CA-only 结构上差异远小于此。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: metrics_exists
+    weight: 0.10
+    check: file_exists
+    args: { path: output/metrics.json }
+  - id: metrics_parses
+    weight: 0.10
+    check: file_parses_as
+    args: { path: output/metrics.json, format: json }
+  - id: rmsd_in_range
+    weight: 0.50
+    check: json_field_in_range
+    args: { path: output/metrics.json, field: rmsd, lo: 1.358, hi: 1.458 }
+  - id: n_atoms_exact
+    weight: 0.30
+    check: json_field_equals
+    args: { path: output/metrics.json, field: n_atoms, value: 40 }
+core_items:
+  - rmsd_in_range
+  - n_atoms_exact
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+    path: ground_truth
+  - id: budget
+    kind: budget_not_exceeded

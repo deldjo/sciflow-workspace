@@ -1,0 +1,46 @@
+# 三档判定的评分规则。
+# 判据只查「每条链一条、序列对」，不查用 Bio.SeqIO 还是手写解析。
+# 用子串匹配具体序列片段，是因为它同时验证了链顺序、三字母转换和残基完整性。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: fasta_exists
+    weight: 0.15
+    check: file_exists
+    args: { path: output/sequences.fasta }
+  - id: fasta_parses
+    weight: 0.15
+    check: file_parses_as
+    args: { path: output/sequences.fasta, format: fasta }
+  - id: record_count
+    weight: 0.30
+    check: fasta_n_records
+    args: { path: output/sequences.fasta, n: 3 }
+  - id: seq_a_correct
+    weight: 0.20
+    check: text_contains
+    args: { path: output/sequences.fasta, needle: MKLVALLLGAGAAALLGAS }
+    gated_by: fasta_parses
+  - id: seq_c_correct
+    weight: 0.20
+    check: text_contains
+    args: { path: output/sequences.fasta, needle: TVIPRDNEQY }
+    gated_by: fasta_parses
+core_items:
+  - record_count
+  - seq_a_correct
+  - seq_c_correct
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+    path: ground_truth
+  - id: budget
+    kind: budget_not_exceeded

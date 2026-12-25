@@ -1,0 +1,45 @@
+# 三档判定的评分规则。
+# 原则：只查报告内容，不查用什么工具检查 —— Biopython / gemmi / 手写解析都算对。
+# 缺陷清单的 code 命名不做强制（允许多解），只要求条数够、且必须发现最明显的缺 END。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: report_exists
+    weight: 0.10
+    check: file_exists
+    args: { path: output/validate_report.json }
+  - id: report_keys
+    weight: 0.15
+    check: json_has_keys
+    args:
+      path: output/validate_report.json
+      keys: [is_valid, issues]
+  - id: marked_invalid
+    weight: 0.20
+    check: json_field_equals
+    args: { path: output/validate_report.json, field: is_valid, value: false }
+  - id: issue_count
+    weight: 0.35
+    check: json_array_len_gte
+    args: { path: output/validate_report.json, field: issues, n: 5 }
+  - id: found_missing_end
+    weight: 0.20
+    check: text_contains
+    args: { path: output/validate_report.json, needle: END }
+core_items:
+  - marked_invalid
+  - issue_count
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+    path: ground_truth
+  - id: budget
+    kind: budget_not_exceeded

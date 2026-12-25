@@ -12,7 +12,7 @@ materials:
 
 environment:
   image: sciflow/base:0.1.0
-  setup: setup.sh
+  prepare: prepare.py
   service_deps: []
 
 deliverables:

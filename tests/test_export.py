@@ -2,7 +2,7 @@
 
 import json
 
-from sciflow.export import to_benchmark, to_rl, to_sft
+from sciflow.export import to_benchmark, to_rl, to_sft, write_json, write_jsonl
 
 EPISODE = {
     "episode_id": "ep-1",
@@ -82,3 +82,26 @@ def pytest_approx(v, tol=1e-3):
         def __eq__(self, other):
             return abs(other - v) < tol
     return _A()
+
+
+def test_export_files_have_no_crlf(tmp_path):
+    """导出文件必须用 \n 换行，不得出现 \r。
+
+    Windows 下 open/write_text 默认把 \n 转成 \r\n，于是同一份训练数据
+    在两端导出的 sha256 不同——数据集校验和、增量 diff、断点续传全部对不上。
+    材料生成踩过同一个坑（complex.pdb 哈希不一致），这里是同一类问题的第二处。
+    """
+    pj = write_json({"a": 1}, tmp_path / "x.json")
+    pl = write_jsonl([{"a": 1}, {"b": 2}], tmp_path / "x.jsonl")
+    for p in (pj, pl):
+        assert b"\r" not in p.read_bytes(), f"{p.name} 含 CRLF"
+
+
+def test_jsonl_one_object_per_line(tmp_path):
+    """jsonl 每行必须是一个完整 JSON，行尾 \n 结尾。"""
+    p = write_jsonl([{"a": 1}, {"b": 2}], tmp_path / "x.jsonl")
+    raw = p.read_text(encoding="utf-8")
+    assert raw.endswith("\n")
+    lines = raw.splitlines()
+    assert len(lines) == 2
+    assert [json.loads(ln) for ln in lines] == [{"a": 1}, {"b": 2}]

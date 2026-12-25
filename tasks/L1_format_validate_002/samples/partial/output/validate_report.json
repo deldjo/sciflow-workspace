@@ -1,0 +1,18 @@
+{
+  "is_valid": false,
+  "n_issues": 3,
+  "issues": [
+    {
+      "code": "MISSING_END",
+      "detail": "末尾缺 END"
+    },
+    {
+      "code": "RESSEQ_GAP",
+      "detail": "残基编号断档"
+    },
+    {
+      "code": "DUPLICATE_SERIAL",
+      "detail": "原子序号重复"
+    }
+  ]
+}

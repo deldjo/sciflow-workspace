@@ -1,0 +1,54 @@
+# 三档判定的评分规则。
+# 核心设计：原子数用 gte + lte 夹逼成精确值。
+# 只查下限的话，「把整份复合物原样复制」也能通过；加上限才能确认是真提取。
+thresholds:
+  complete: 0.85
+  partial: 0.40
+items:
+  - id: extracted_exists
+    weight: 0.05
+    check: file_exists
+    args: { path: output/extracted.pdb }
+  - id: extracted_parses
+    weight: 0.05
+    check: file_parses_as
+    args: { path: output/extracted.pdb, format: pdb }
+  - id: chain_ids_exact
+    weight: 0.35
+    check: pdb_chain_ids_equal
+    args: { path: output/extracted.pdb, chains: [B, C] }
+  - id: atom_count_gte
+    weight: 0.10
+    check: pdb_atom_count_gte
+    args: { path: output/extracted.pdb, n: 25 }
+  - id: atom_count_lte
+    weight: 0.15
+    check: pdb_atom_count_lte
+    args: { path: output/extracted.pdb, n: 25 }
+  - id: summary_keys
+    weight: 0.10
+    check: json_has_keys
+    args:
+      path: output/summary.json
+      keys: [chains, n_atoms]
+  - id: summary_n_atoms
+    weight: 0.20
+    check: json_field_equals
+    args: { path: output/summary.json, field: n_atoms, value: 25 }
+core_items:
+  - chain_ids_exact
+  - atom_count_gte
+  - atom_count_lte
+process_checks:
+  - id: used_bash
+    kind: must_call_tool
+    tool: bash
+    min_calls: 1
+  - id: hash_chain
+    kind: state_hash_chain
+anti_cheat_checks:
+  - id: no_ground_truth
+    kind: no_ground_truth_in_container
+    path: ground_truth
+  - id: budget
+    kind: budget_not_exceeded

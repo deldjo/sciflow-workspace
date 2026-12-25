@@ -1,0 +1,28 @@
+task_id: L1_metric_calc_004
+level: L1
+scenario: rna_protein_structure_prediction
+title: 计算预测结构与参考结构的叠合 RMSD
+version: "0.1.0"
+materials:
+  - path: input/ref.pdb
+    source: "sciflow 程序生成（40 残基单链合成结构）"
+  - path: input/pred.pdb
+    source: "sciflow 程序生成（参考结构加确定性扰动）"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/metrics.json
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["读结构", "最优叠合", "计算 RMSD", "写指标"]
+  out_of_scope: ["结构预测", "修改输入", "TM-score 之外的评估"]
+  max_tool_calls: 30
+  max_tokens: 80000
+  max_wall_time_s: 600
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"

@@ -63,9 +63,11 @@ def main(argv: list[str] | None = None) -> int:
     for td in task_dirs:
         t0 = time.time()
         ep = run_stub(td, out / "workdir" / td.name)
+        # 先落执行耗时再验证：反作弊的 budget_not_exceeded 要读 wall_time_s，
+        # 若在验证之后才写，它永远看到初始值 0，等于没查。
+        ep["budget"]["wall_time_s"] = round(time.time() - t0, 3)
         verdict = verify_episode(ep, td, out / "workdir" / td.name)
         ep["outcome"] = verdict.to_dict()
-        ep["budget"]["wall_time_s"] = round(time.time() - t0, 3)
         episodes.append(ep)
         print(f"{td.name:<28} {verdict.verdict:<8} score={verdict.score:.3f}")
 
@@ -75,7 +77,11 @@ def main(argv: list[str] | None = None) -> int:
     write_jsonl([to_rl(e) for e in episodes], out / "rl.jsonl")
     write_json(episodes, out / "episodes.json")
 
-    print(f"\n导出：{out}/benchmark.json, sft.jsonl, rl.jsonl, episodes.json")
+    # 用 Path 拼接而非手写斜杠：Windows 下 out 是 export\\out，
+    # 手拼会得到 export\\out/benchmark.json 这种混用分隔符的路径。
+    print(f"\n导出目录：{out}")
+    for name in ("benchmark.json", "sft.jsonl", "rl.jsonl", "episodes.json"):
+        print(f"  {out / name}")
     return 0
 
 

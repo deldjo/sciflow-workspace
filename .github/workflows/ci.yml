@@ -1,0 +1,90 @@
+name: CI
+
+# 三道门禁的顺序是有讲究的：
+#   1. 全量测试    —— 单元与端到端，最快能定位到具体函数
+#   2. 三档校准    —— rubric 本身对不对，样本集反向验证
+#   3. 基线评测    —— 全链路能不能跑完，防止「测试都过但主流程崩」
+# 前一步失败就不必跑后面，省 CI 时间也避免噪声。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: py${{ matrix.python-version }} @ ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows 必须进矩阵：本地开发机是 Windows，
+        # setup.sh 无法在原生 Windows 执行这类平台差异只能靠 CI 兜住。
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: 安装（可编辑模式）
+        run: pip install -e ".[dev]"
+
+      - name: 全量测试
+        run: pytest tests/ -v
+
+      - name: reset 确定性硬门禁
+        # 单独一步：它是框架冻结标准之一，失败原因要一眼能从
+        # CI 步骤名看出来，不能淹没在 75 个测试里。
+        run: pytest tests/ -v -k "reset or deterministic"
+
+      - name: 三档校准
+        run: python -m sciflow.calibrate --tasks tasks/ -v
+
+      - name: 基线评测（stub 下界）
+        run: python -m sciflow.eval --tasks tasks/ --model stub --out export/out
+
+  hygiene:
+    name: 仓库卫生
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 禁止误创建的空文件
+        # 历史踩坑：曾经在仓库根目录误建 None / State / int / str 四个空文件，
+        # 一直没人发现。固化成门禁，下次直接红。
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)(None|State|int|str|float|bool|list|dict)$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::发现误创建的空文件："
+            echo "$bad"
+            exit 1
+          fi
+          echo "未发现误创建文件"
+
+      - name: 任务包必须与生成器一致
+        run: |
+          pip install -e ".[dev]"
+          pytest tests/ -v -k "bootstrap or committed"
+
+      - name: 文档必须覆盖全部 check 类型
+        # docs/CHECKS.md 是第三方按文档生成任务包的入口，
+        # 新增 check 却忘了写文档，这里会拦住。
+        run: |
+          missing=""
+          for c in $(python -c "from sciflow.verify import CHECK_REGISTRY; print(' '.join(sorted(CHECK_REGISTRY)))"); do
+            grep -q "$c" docs/CHECKS.md || missing="$missing $c"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::以下 check 未写入 docs/CHECKS.md:$missing"
+            exit 1
+          fi
+          echo "文档覆盖完整"

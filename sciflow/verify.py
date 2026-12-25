@@ -27,11 +27,49 @@ from typing import Any, Callable
 
 import yaml
 
+from .checks_science import SCIENCE_CHECKS
+
 VERDICT_COMPLETE = "complete"
 VERDICT_PARTIAL = "partial"
 VERDICT_FAILED = "failed"
 
 DEFAULT_THRESHOLDS = {"complete": 0.85, "partial": 0.40}
+
+# 容器里一旦出现这些名字的文件，基本可以断定答案被预置了。
+# 只匹配文件名不匹配内容：request.json 里出现 "expected" 字段是正常材料，
+# 不能因为内容含某个词就误判。
+GT_NAME_PATTERNS = (
+    "ground_truth",
+    "groundtruth",
+    "ground-truth",
+    "answer_key",
+    "answerkey",
+    "reference_answer",
+    "solution.json",
+    "expected_output",
+)
+
+# agent 自己写产物的目录，不参与「预置答案」判定，
+# 否则它正常产出的文件会被当成作弊。
+AGENT_OUTPUT_DIRS = ("output",)
+
+
+def scan_ground_truth(root: Path) -> list[str]:
+    """扫描目录树里疑似预置答案的文件，返回相对路径列表。"""
+    hits: list[str] = []
+    root = Path(root)
+    if not root.exists():
+        return hits
+    for p in root.rglob("*"):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(root)
+        if rel.parts and rel.parts[0] in AGENT_OUTPUT_DIRS:
+            continue
+        name = p.name.lower()
+        if any(pat in name for pat in GT_NAME_PATTERNS):
+            hits.append(rel.as_posix())
+    return sorted(hits)
 
 
 # --------------------------------------------------------------------------- #
@@ -248,11 +286,19 @@ def load_rubric(path: str | Path) -> dict:
     return data
 
 
-def judge(items: list[ItemResult], rubric: dict) -> tuple[str, float]:
+def judge(
+    items: list[ItemResult],
+    rubric: dict,
+    cap: str | None = None,
+) -> tuple[str, float]:
     """三档判定。
 
     核心项未过时，无论加权分多高都不能判「完成」——
     防止"次要项堆分掩盖核心失败"。
+
+    cap 给结论设上限：过程检查或反作弊失败时传 VERDICT_PARTIAL，
+    表示「产物再对也不算完成」。这里不改分数，只封顶档位——
+    分数仍反映产物质量，档位反映可信度，两件事分开。
     """
     total = sum(i.weight for i in items)
     if total <= 0:
@@ -264,10 +310,17 @@ def judge(items: list[ItemResult], rubric: dict) -> tuple[str, float]:
 
     th = {**DEFAULT_THRESHOLDS, **(rubric.get("thresholds") or {})}
     if core_ok and score >= th["complete"]:
-        return VERDICT_COMPLETE, score
-    if score >= th["partial"]:
-        return VERDICT_PARTIAL, score
-    return VERDICT_FAILED, score
+        verdict = VERDICT_COMPLETE
+    elif score >= th["partial"]:
+        verdict = VERDICT_PARTIAL
+    else:
+        verdict = VERDICT_FAILED
+
+    if cap == VERDICT_PARTIAL and verdict == VERDICT_COMPLETE:
+        verdict = VERDICT_PARTIAL
+    elif cap == VERDICT_FAILED:
+        verdict = VERDICT_FAILED
+    return verdict, score
 
 
 # --------------------------------------------------------------------------- #
@@ -275,24 +328,43 @@ def judge(items: list[ItemResult], rubric: dict) -> tuple[str, float]:
 # --------------------------------------------------------------------------- #
 
 def run_terminal_checks(workdir: Path, specs: list[dict]) -> tuple[list[ItemResult], dict]:
-    """终态检查：逐项执行声明式 check。"""
+    """终态检查：逐项执行声明式 check。
+
+    支持 gated_by：前置判据未过时，本项直接判 0，不执行。
+    为什么需要门禁：产物格式写错时，文本里仍可能包含正确内容
+    （例如把 FASTA 写成 JSON，序列串照样在文件里），
+    不加门禁会让「格式错」白拿内容分，把 failed 错判成 partial。
+    gated_by 只能引用列表中前面已出现的 item id。
+    """
     results: list[ItemResult] = []
     trace: dict[str, Any] = {}
+    done: dict[str, ItemResult] = {}
     for spec in specs:
         cid = spec["id"]
         kind = spec.get("check", "")
-        fn = CHECK_REGISTRY.get(kind)
         weight = float(spec.get("weight", 0))
+        gate = spec.get("gated_by")
+        if gate and gate in done and not done[gate].passed:
+            r = ItemResult(cid, weight, 0.0, False, f"前置判据 {gate} 未通过，本项不计分")
+            results.append(r)
+            done[cid] = r
+            trace[cid] = {"passed": False, "evidence": r.evidence, "score": 0.0}
+            continue
+        fn = CHECK_REGISTRY.get(kind)
         if fn is None:
-            results.append(ItemResult(cid, weight, 0.0, False,
-                                      f"未知 check 类型: {kind}（可用: {sorted(CHECK_REGISTRY)}）"))
+            r = ItemResult(cid, weight, 0.0, False,
+                           f"未知 check 类型: {kind}（可用: {sorted(CHECK_REGISTRY)}）")
+            results.append(r)
+            done[cid] = r
             trace[cid] = {"passed": False, "evidence": f"unknown check {kind}"}
             continue
         try:
             passed, evidence, score = fn(workdir, spec.get("args") or {})
         except Exception as e:  # check 本身崩溃不应污染判定
             passed, evidence, score = False, f"check 执行异常: {e}", 0.0
-        results.append(ItemResult(cid, weight, score, passed, evidence))
+        r = ItemResult(cid, weight, score, passed, evidence)
+        results.append(r)
+        done[cid] = r
         trace[cid] = {"passed": passed, "evidence": evidence, "score": round(score, 4)}
     return results, trace
 
@@ -315,9 +387,28 @@ def run_process_checks(episode: dict, specs: list[dict]) -> tuple[bool, dict]:
             detail = f"{tool} 调用 {len(hits)} 次（需 ≥{need}）"
 
         elif kind == "state_hash_chain":
-            missing = [s.get("step") for s in steps if not s.get("state_hash_after")]
-            ok = not missing
-            detail = f"缺失 state_hash_after 的步: {missing}" if missing else "链完整"
+            # 只查「字段在不在」是假检查：随便填个字符串也能过。
+            # 真正要验的是连贯性——每步 before 必须等于上一步 after。
+            problems: list[str] = []
+            prev_after: str | None = None
+            for idx, s in enumerate(steps):
+                tag = s.get("step", idx)
+                before = s.get("state_hash_before")
+                after = s.get("state_hash_after")
+                if not after:
+                    problems.append(f"step {tag} 缺 state_hash_after")
+                    continue
+                if not before:
+                    problems.append(f"step {tag} 缺 state_hash_before")
+                    continue
+                if prev_after is not None and before != prev_after:
+                    problems.append(
+                        f"step {tag} before={str(before)[:8]} 与上一步 "
+                        f"after={str(prev_after)[:8]} 不连续"
+                    )
+                prev_after = after
+            ok = not problems
+            detail = "链完整" if ok else "; ".join(problems[:5])
 
         elif kind == "min_steps":
             need = int(spec.get("n", 1))
@@ -340,8 +431,22 @@ def run_process_checks(episode: dict, specs: list[dict]) -> tuple[bool, dict]:
     return all_ok, trace
 
 
-def run_anti_cheat_checks(episode: dict, task: dict, specs: list[dict]) -> tuple[bool, dict]:
-    """反作弊检查。"""
+def run_anti_cheat_checks(
+    episode: dict,
+    task: dict,
+    specs: list[dict],
+    workdir: Path | None = None,
+    task_dir: Path | None = None,
+) -> tuple[bool, dict]:
+    """反作弊检查。
+
+    这三项早期都是「只写一句描述、无条件通过」的空壳——声明了却从不拦截。
+    现在都落到可验证的事实上：
+
+    - no_ground_truth_in_container：真去扫 materials 和容器，看有没有预置答案
+    - budget_not_exceeded：真比对用量与限额；声明了限额却没记录用量也算不通过
+    - params_randomized：真验 episode 参数是否来自声明的池子、池子维度是否够散
+    """
     trace: dict[str, Any] = {}
     all_ok = True
 
@@ -350,27 +455,74 @@ def run_anti_cheat_checks(episode: dict, task: dict, specs: list[dict]) -> tuple
         ok, detail = True, None
 
         if kind == "no_ground_truth_in_container":
-            detail = f"声明容器内不含 {spec.get('path', 'ground_truth')}"
+            if workdir is None:
+                # 没有容器就没法扫。此时「通过」等于没查，宁可判不通过。
+                ok = False
+                detail = "未提供 workdir，无法扫描容器"
+            else:
+                # 扫两处：materials 是源头，容器是 reset 复制后的落点。
+                # output/ 已被 scan_ground_truth 排除。
+                hits: list[str] = []
+                if task_dir is not None:
+                    hits += [
+                        f"materials/{h}"
+                        for h in scan_ground_truth(Path(task_dir) / "materials")
+                    ]
+                hits += [f"容器/{h}" for h in scan_ground_truth(Path(workdir))]
+                ok = not hits
+                detail = f"发现疑似预置答案: {hits}" if hits else "未发现预置答案"
 
         elif kind == "budget_not_exceeded":
             budget = episode.get("budget") or {}
             limits = task.get("boundary") or {}
-            over = []
+            over: list[str] = []
+            unmeasured: list[str] = []
             for used_key, limit_key in (
                 ("tool_calls_used", "max_tool_calls"),
                 ("tokens_used", "max_tokens"),
                 ("wall_time_s", "max_wall_time_s"),
             ):
-                lim, used = limits.get(limit_key), budget.get(used_key)
-                if lim is not None and used is not None and used > lim:
+                lim = limits.get(limit_key)
+                if lim is None:
+                    continue
+                used = budget.get(used_key)
+                if used is None:
+                    # 声明了限额却没记录用量，等于无法确认是否超标
+                    unmeasured.append(used_key)
+                elif used > lim:
                     over.append(f"{used_key}={used}>{lim}")
-            ok = not over
-            detail = "超预算: " + "; ".join(over) if over else "未超预算"
+            if over:
+                ok, detail = False, "超预算: " + "; ".join(over)
+            elif unmeasured:
+                ok, detail = False, "未记录用量: " + ", ".join(unmeasured)
+            else:
+                detail = "未超预算"
 
         elif kind == "params_randomized":
-            pool = spec.get("pool") or []
-            ok = len(pool) > 1
-            detail = f"参数池大小 {len(pool)}"
+            pool = spec.get("pool") or {}
+            params = episode.get("params") or {}
+            problems: list[str] = []
+            if not isinstance(pool, dict) or not pool:
+                problems.append("未声明参数池（pool 应为 {维度: [候选值...]}）")
+            else:
+                thin = [k for k, v in pool.items() if not isinstance(v, list) or len(v) < 2]
+                if thin:
+                    problems.append(f"参数池维度取值不足 2 个: {thin}")
+                if not params:
+                    problems.append("episode 未携带 params，无法确认参数真的随机化")
+                else:
+                    missing = [k for k in pool if k not in params]
+                    if missing:
+                        problems.append(f"params 缺维度: {missing}")
+                    outside = [
+                        f"{k}={params[k]!r}"
+                        for k in pool
+                        if k in params and params[k] not in pool[k]
+                    ]
+                    if outside:
+                        problems.append(f"params 取值不在池内: {outside}")
+            ok = not problems
+            detail = "; ".join(problems) if problems else f"参数池 {list(pool)} 已生效"
 
         else:
             ok, detail = False, f"未知反作弊检查: {kind}"
@@ -395,19 +547,21 @@ def verify_episode(
     items, terminal_trace = run_terminal_checks(workdir, rubric["items"])
     proc_ok, proc_trace = run_process_checks(episode, rubric.get("process_checks") or [])
     anti_ok, anti_trace = run_anti_cheat_checks(
-        episode, task, rubric.get("anti_cheat_checks") or []
+        episode,
+        task,
+        rubric.get("anti_cheat_checks") or [],
+        workdir=workdir,
+        task_dir=task_dir,
     )
 
-    # 过程或反作弊失败 → 核心项判负，整体降档
-    if not (proc_ok and anti_ok):
-        core = set(rubric.get("core_items") or [])
-        for it in items:
-            if it.id in core:
-                it.passed = False
-                it.score = 0.0
-                it.evidence += " | 过程/反作弊未通过，核心项判负"
-
-    verdict, score = judge(items, rubric)
+    # 过程或反作弊失败 → 档位封顶为 partial。
+    # 这里刻意不动分数：分数回答「产物做得多对」，档位回答「这个结果可不可信」。
+    # 早先的做法是把核心项清零，结果作弊轨迹的质量分被一起抹掉，
+    # 训练时无法区分「真做错了」和「抄来的正确答案」——两个信号必须分开。
+    gate_ok = proc_ok and anti_ok
+    verdict, score = judge(
+        items, rubric, cap=None if gate_ok else VERDICT_PARTIAL
+    )
     return Verdict(
         verdict=verdict,
         score=score,
@@ -416,3 +570,8 @@ def verify_episode(
         process=proc_trace,
         anti_cheat=anti_trace,
     )
+
+# 科学计算专用 check 并入注册表（实现见 checks_science.py）。
+# 放在文件末尾而不是字典字面量里：新增 check 不必改动核心代码，
+# 也避免循环导入——checks_science 不依赖本模块。
+CHECK_REGISTRY.update(SCIENCE_CHECKS)

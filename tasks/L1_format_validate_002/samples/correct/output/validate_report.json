@@ -1,0 +1,26 @@
+{
+  "is_valid": false,
+  "n_issues": 5,
+  "issues": [
+    {
+      "code": "MISSING_END",
+      "detail": "文件末尾没有 END 记录，部分解析器会读到 EOF 才停"
+    },
+    {
+      "code": "MISSING_TER",
+      "detail": "链之间没有 TER 分隔，链边界不明确"
+    },
+    {
+      "code": "RESSEQ_GAP",
+      "detail": "A 链残基编号从 10 直接跳到 15，缺 11-14"
+    },
+    {
+      "code": "DUPLICATE_SERIAL",
+      "detail": "原子序号 3 出现两次"
+    },
+    {
+      "code": "SHORT_COORD_LINE",
+      "detail": "存在坐标列不足 54 列的 ATOM 行"
+    }
+  ]
+}

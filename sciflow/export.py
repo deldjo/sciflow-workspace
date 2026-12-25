@@ -148,17 +148,28 @@ def to_benchmark(
     }
 
 
+# 导出文件统一用 \n 换行。
+# 不指定 newline 时 Windows 会把 \n 转成 \r\n，同一份训练数据在两端导出的
+# sha256 就不同——数据集校验和、断点续传、增量 diff 全部对不上。
+# 材料生成踩过同一个坑（见 tools/bootstrap_l1_tasks.py 的 _w），这里一并堵住。
+NEWLINE = "\n"
+
+
 def write_json(obj: Any, path: str | Path) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    p.write_text(
+        json.dumps(obj, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+        newline=NEWLINE,
+    )
     return p
 
 
 def write_jsonl(objs: Iterable[Any], path: str | Path) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("w", encoding="utf-8") as f:
+    with p.open("w", encoding="utf-8", newline=NEWLINE) as f:
         for o in objs:
             f.write(json.dumps(o, ensure_ascii=False) + "\n")
     return p

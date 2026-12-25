@@ -1,0 +1,26 @@
+task_id: L1_sequence_extract_005
+level: L1
+scenario: rna_protein_structure_prediction
+title: 从复合物结构提取各链序列并输出 FASTA
+version: "0.1.0"
+materials:
+  - path: input/complex.pdb
+    source: "sciflow 程序生成（3 链 45 原子合成结构）"
+environment:
+  image: sciflow/base:0.1.0
+  service_deps: []
+deliverables:
+  - path: output/sequences.fasta
+    must_exist: true
+scoring:
+  rubric: rubric.yaml
+  allow_alternative: true
+boundary:
+  in_scope: ["解析结构", "三字母转一字母", "写 FASTA"]
+  out_of_scope: ["序列比对", "结构预测", "突变设计"]
+  max_tool_calls: 30
+  max_tokens: 80000
+  max_wall_time_s: 600
+provenance:
+  materials_source: "sciflow 程序生成，非实验数据"
+  license: "Apache-2.0"
